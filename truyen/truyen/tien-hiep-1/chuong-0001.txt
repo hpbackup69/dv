@@ -1,0 +1,5 @@
+Chương 1: Tên chương ở dòng đầu tiên
+
+Đoạn văn thứ nhất, viết trên một dòng.
+
+Đoạn văn thứ hai, viết trên dòng tiếp theo.
