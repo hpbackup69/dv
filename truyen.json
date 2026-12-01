@@ -1,0 +1,17 @@
+{
+  "title": "Tên Truyện Của Bạn",
+  "author": "Tên tác giả",
+  "description": "Giới thiệu ngắn về truyện.",
+  "chapters": [
+    {
+      "file": "chuong-001.txt",
+      "title": "Chương 1: Khởi đầu",
+      "v": "6cf449ce"
+    },
+    {
+      "file": "chuong-002.txt",
+      "title": "Chương 2: Con đường phía trước",
+      "v": "12078b80"
+    }
+  ]
+}

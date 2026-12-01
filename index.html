@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f4f6f3">
+<title>Đọc truyện</title>
+<meta name="description" content="Đọc truyện online, cập nhật chương mới liên tục.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%93%96%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f3;--panel:#fff;--ink:#1f2a30;--muted:#66747b;--line:#d9dfdb;--accent:#1f6f6b;--fs:18px;--bar:56px}
+:root[data-theme="dark"]{--bg:#14181b;--panel:#1b2125;--ink:#d8ddd9;--muted:#8d9aa0;--line:#2a3338;--accent:#6fc2bb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181b;--panel:#1b2125;--ink:#d8ddd9;--muted:#8d9aa0;--line:#2a3338;--accent:#6fc2bb}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+a{color:inherit}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 1rem;cursor:pointer}
+button:active{border-color:var(--accent)}
+button:disabled{opacity:.4}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:40rem;margin:0 auto;padding:0 1.1rem calc(var(--bar) + 3rem + env(safe-area-inset-bottom))}
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--accent);z-index:30}
+h1{font:600 clamp(1.7rem,7vw,2.4rem)/1.2 "Literata",Georgia,serif;margin:1.75rem 0 .4rem}
+.author{display:inline-block;color:var(--muted);margin:0 0 1rem;text-decoration:none;padding:.4rem 0}
+.desc{font-family:"Literata",Georgia,serif;line-height:1.7;margin:0 0 1.25rem;white-space:pre-line}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.5rem}
+.actions button:only-child{grid-column:1/-1}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.tools{display:flex;gap:.5rem;margin-bottom:1rem}
+.tools input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 .8rem;background:var(--panel);font-size:16px}
+.list-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+.list-head h2{font-size:1rem;margin:0}
+.list-head button{min-height:36px;font-size:.9rem}
+ul.chapters{list-style:none;margin:0;padding:0}
+ul.chapters li{content-visibility:auto;contain-intrinsic-size:auto 52px}
+ul.chapters li a{display:flex;align-items:center;min-height:52px;padding:.5rem .25rem;border-bottom:1px solid var(--line);text-decoration:none}
+ul.chapters li a.read{color:var(--muted)}
+.reader h2{font:600 clamp(1.3rem,5.5vw,1.6rem)/1.35 "Literata",Georgia,serif;margin:.5rem 0 1.25rem}
+.text{font:400 var(--fs)/1.85 "Literata",Georgia,serif;overflow-wrap:break-word}
+.text p{margin:0 0 1.1em}
+.end{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:2rem}
+.msg{color:var(--muted);padding:2rem 0}
+/* thanh điều hướng dưới (tầm với của ngón cái) */
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);
+  display:none;grid-template-columns:1fr 1fr 1fr 1fr;gap:.4rem;padding:.4rem .6rem calc(.4rem + env(safe-area-inset-bottom));
+  transition:transform .2s}
+#bar.on{display:grid}
+#bar.hide{transform:translateY(100%)}
+#bar button{border:0;background:none;min-height:48px;font-size:.95rem}
+#bar button.go{color:var(--accent);font-weight:600}
+#panel{position:fixed;left:.6rem;right:.6rem;bottom:calc(var(--bar) + 1rem + env(safe-area-inset-bottom));z-index:25;max-width:22rem;margin:0 auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:.75rem;display:none;gap:.5rem;grid-template-columns:1fr 1fr 1fr}
+#panel.on{display:grid}
+@media (prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div class="wrap"><main id="app"><p class="msg">Đang tải…</p></main></div>
+
+<div id="panel" role="dialog" aria-label="Cài đặt đọc">
+  <button id="smaller" aria-label="Giảm cỡ chữ">A−</button>
+  <button id="bigger" aria-label="Tăng cỡ chữ">A+</button>
+  <button id="theme">Sáng/Tối</button>
+</div>
+<nav id="bar" aria-label="Điều hướng chương">
+  <button id="prev">‹ Trước</button>
+  <button id="toc">Mục lục</button>
+  <button id="aa" aria-label="Cài đặt đọc">Aa</button>
+  <button id="next" class="go">Sau ›</button>
+</nav>
+
+<script>
+let story = null, newestFirst = false, cur = -1, resume = false;
+const app = document.getElementById('app'), root = document.documentElement;
+const bar = document.getElementById('bar'), panel = document.getElementById('panel');
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
+const go = h => { location.hash = h; };
+
+/* Giao diện + cỡ chữ */
+const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+const syncMeta = () => document.querySelector('meta[name=theme-color]').content = isDark() ? '#14181b' : '#f4f6f3';
+if (store.get('theme')) root.dataset.theme = store.get('theme');
+syncMeta();
+let fs = parseInt(store.get('fs')) || 18;
+const applyFs = () => { root.style.setProperty('--fs', fs + 'px'); store.set('fs', fs); };
+applyFs();
+smaller.onclick = () => { fs = Math.max(14, fs - 1); applyFs(); };
+bigger.onclick  = () => { fs = Math.min(32, fs + 1); applyFs(); };
+theme.onclick = () => { root.dataset.theme = isDark() ? 'light' : 'dark'; store.set('theme', root.dataset.theme); syncMeta(); };
+aa.onclick = () => panel.classList.toggle('on');
+app.addEventListener('click', () => panel.classList.remove('on'));
+
+/* Dữ liệu */
+async function load() {
+  try {
+    const res = await fetch('truyen.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    story = await res.json();
+    route();
+  } catch (e) {
+    app.replaceChildren(el('p', { className: 'msg', textContent: 'Không tải được truyen.json. Hãy chạy trang qua máy chủ web và kiểm tra lại file.' }));
+  }
+}
+const cache = new Map();
+async function getText(ch) {
+  const file = ch.file;
+  if (!cache.has(file)) {
+    // ?v= là mã nội dung file: sửa chương thì người đọc nhận bản mới ngay, không bị kẹt cache
+    const p = fetch('chuong/' + encodeURIComponent(file) + (ch.v ? '?v=' + ch.v : '')).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    p.catch(() => cache.delete(file));
+    cache.set(file, p);
+  }
+  return cache.get(file);
+}
+
+function route() {
+  panel.classList.remove('on');
+  const m = location.hash.match(/^#chuong-(\d+)$/);
+  m ? showChapter(parseInt(m[1]) - 1) : showHome();
+}
+
+/* Trang chủ */
+function showHome() {
+  cur = -1; bar.classList.remove('on');
+  document.title = story.title;
+  const read = JSON.parse(store.get('read') || '[]');
+  const last = parseInt(store.get('last'));
+  const n = story.chapters.length;
+
+  const actions = el('div', { className: 'actions' });
+  if (n) {
+    actions.append(el('button', { className: 'primary', textContent: 'Đọc từ đầu', onclick: () => go('#chuong-1') }));
+    if (last && last <= n) actions.append(el('button', { textContent: 'Đọc tiếp chương ' + last, onclick: () => { resume = true; go('#chuong-' + last); } }));
+  }
+  const num = el('input', { type: 'number', inputMode: 'numeric', min: 1, max: n, placeholder: 'Nhảy tới chương số…' });
+  const jump = () => { const v = parseInt(num.value); if (v >= 1 && v <= n) go('#chuong-' + v); };
+  num.onkeydown = e => { if (e.key === 'Enter') jump(); };
+
+  const ul = el('ul', { className: 'chapters' });
+  const order = story.chapters.map((c, i) => i);
+  if (newestFirst) order.reverse();
+  order.forEach(i => {
+    const a = el('a', { href: '#chuong-' + (i + 1), textContent: story.chapters[i].title });
+    if (read.includes(i + 1)) a.className = 'read';
+    ul.append(el('li', {}, a));
+  });
+  const sortBtn = el('button', { textContent: newestFirst ? 'Mới nhất trước' : 'Cũ nhất trước', onclick: () => { newestFirst = !newestFirst; showHome(); } });
+
+  app.replaceChildren(
+    el('h1', { textContent: story.title }),
+    story.author ? el('p', { className: 'author', textContent: 'Tác giả: ' + story.author }) : '',
+    story.description ? el('p', { className: 'desc', textContent: story.description }) : '',
+    actions,
+    n > 20 ? el('div', { className: 'tools' }, num, el('button', { textContent: 'Đi', onclick: jump })) : '',
+    el('div', { className: 'list-head' }, el('h2', { textContent: n + ' chương' }), sortBtn),
+    n ? ul : el('p', { className: 'msg', textContent: 'Chưa có chương nào. Thêm file .txt vào thư mục chuong/ rồi cập nhật truyen.json.' })
+  );
+  setProgress(0); window.scrollTo(0, 0);
+}
+
+/* Trang đọc */
+async function showChapter(i) {
+  const ch = story.chapters[i];
+  if (!ch) { go(''); return; }
+  cur = i;
+  const wantResume = resume; resume = false;
+  document.title = ch.title + ' – ' + story.title;
+  app.replaceChildren(el('p', { className: 'msg', textContent: 'Đang tải chương…' }));
+  bar.classList.add('on'); bar.classList.remove('hide');
+  prev.disabled = i === 0; next.disabled = i === story.chapters.length - 1;
+  window.scrollTo(0, 0); setProgress(0);
+  try {
+    const lines = (await getText(ch)).replace(/^\uFEFF/, '').split(/\r?\n/);
+    if (cur !== i) return;                           // đã chuyển chương khác trong lúc tải
+    while (lines.length && !lines[0].trim()) lines.shift();
+    lines.shift();                                   // dòng đầu là tên chương
+    const body = el('div', { className: 'text' });
+    lines.filter(l => l.trim()).forEach(l => body.append(el('p', { textContent: l.trim() })));
+    const last = i === story.chapters.length - 1;
+    app.replaceChildren(
+      el('a', { href: '#', textContent: '‹ ' + story.title, className: 'author' }),
+      el('div', { className: 'reader' }, el('h2', { textContent: ch.title }), body),
+      el('div', { className: 'end' },
+        el('button', { textContent: 'Mục lục', onclick: () => go('') }),
+        last ? el('p', { className: 'msg', textContent: 'Hết chương mới nhất.' }) : el('button', { className: 'primary', textContent: 'Chương sau ›', onclick: () => go('#chuong-' + (i + 2)) }))
+    );
+    const read = JSON.parse(store.get('read') || '[]');
+    if (!read.includes(i + 1)) { read.push(i + 1); store.set('read', JSON.stringify(read)); }
+    store.set('last', i + 1);
+    if (wantResume) {                                // quay lại đúng vị trí đang đọc
+      const f = parseFloat(store.get('pos-' + (i + 1)));
+      if (f > 0) requestAnimationFrame(() => window.scrollTo(0, f * (document.documentElement.scrollHeight - innerHeight)));
+    }
+    const nx = story.chapters[i + 1]; if (nx) getText(nx).catch(() => {});   // tải trước chương sau
+  } catch (e) {
+    app.replaceChildren(
+      el('p', { className: 'msg', textContent: 'Không tải được file chuong/' + ch.file + '. Kiểm tra mạng rồi thử lại.' }),
+      el('button', { textContent: 'Thử lại', onclick: route }), ' ', el('button', { textContent: 'Về mục lục', onclick: () => go('') })
+    );
+  }
+}
+
+prev.onclick = () => cur > 0 && go('#chuong-' + cur);
+next.onclick = () => cur < story.chapters.length - 1 && go('#chuong-' + (cur + 2));
+toc.onclick = () => go('');
+
+/* Thanh tiến độ, ẩn/hiện thanh dưới khi cuộn, lưu vị trí */
+const progress = document.getElementById('progress');
+function setProgress(f) { progress.style.width = (f * 100) + '%'; }
+let lastY = 0, ticking = false, saveT;
+addEventListener('scroll', () => {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    if (cur < 0) return;
+    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+    const f = max > 0 ? Math.min(1, y / max) : 0;
+    setProgress(f);
+    if (Math.abs(y - lastY) > 8) { bar.classList.toggle('hide', y > lastY && y > 120); panel.classList.remove('on'); }
+    lastY = y;
+    clearTimeout(saveT); saveT = setTimeout(() => store.set('pos-' + (cur + 1), f.toFixed(4)), 400);
+  });
+}, { passive: true });
+/* chạm gần đầu/cuối trang cũng hiện lại thanh */
+app.addEventListener('click', () => bar.classList.remove('hide'));
+
+/* Vuốt trái/phải để đổi chương */
+let sx, sy, st;
+addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+addEventListener('touchend', e => {
+  if (cur < 0 || sx == null) return;
+  const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+  sx = null;
+  if (Date.now() - st > 600 || Math.abs(dx) < 90 || Math.abs(dy) > Math.abs(dx) * 0.4) return;
+  if (getSelection().toString()) return;
+  dx < 0 ? next.onclick() : prev.onclick();
+}, { passive: true });
+
+addEventListener('keydown', e => {
+  if (cur < 0 || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowLeft') prev.onclick();
+  if (e.key === 'ArrowRight') next.onclick();
+});
+addEventListener('hashchange', () => story && route());
+load();
+</script>
+</body>
+</html>

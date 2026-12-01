@@ -1,0 +1,7 @@
+Chương 1: Khởi đầu
+
+Buổi sáng hôm ấy, sương còn phủ kín con đường làng.
+
+Minh đứng trước cổng nhà, tay nắm chặt chiếc túi vải cũ. Anh biết rằng từ hôm nay, cuộc sống sẽ không còn như trước.
+
+Mỗi đoạn văn viết trên một dòng riêng. Trang web sẽ tự tách thành các đoạn.
