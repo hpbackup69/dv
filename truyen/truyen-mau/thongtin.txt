@@ -1,0 +1,5 @@
+Tên: Truyện Mẫu
+Tác giả: Tên tác giả
+Giới thiệu:
+Giới thiệu ngắn về truyện, có thể viết nhiều dòng.
+Dòng này cũng thuộc phần giới thiệu.

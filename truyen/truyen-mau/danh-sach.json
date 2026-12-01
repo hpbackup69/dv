@@ -1,0 +1,17 @@
+{
+ "title": "Truyện Mẫu",
+ "author": "Tên tác giả",
+ "description": "Giới thiệu ngắn về truyện, có thể viết nhiều dòng.\nDòng này cũng thuộc phần giới thiệu.",
+ "chapters": [
+  {
+   "file": "chuong-001.txt",
+   "title": "Chương 1: Khởi đầu",
+   "v": "cadf0a1e"
+  },
+  {
+   "file": "chuong-002.txt",
+   "title": "Chương 2: Con đường phía trước",
+   "v": "12078b80"
+  }
+ ]
+}

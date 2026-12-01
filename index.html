@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f6f3">
-<title>Đọc truyện</title>
+<title>Thư viện truyện</title>
 <meta name="description" content="Đọc truyện online, cập nhật chương mới liên tục.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%93%96%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42,15 +42,16 @@ ul.chapters{list-style:none;margin:0;padding:0}
 ul.chapters li{content-visibility:auto;contain-intrinsic-size:auto 52px}
 ul.chapters li a{display:flex;align-items:center;min-height:52px;padding:.5rem .25rem;border-bottom:1px solid var(--line);text-decoration:none}
 ul.chapters li a.read{color:var(--muted)}
+ul.chapters li a.book{flex-direction:column;align-items:flex-start;justify-content:center;padding:.8rem .25rem}
+.bt{font:600 1.15rem/1.3 "Literata",Georgia,serif}
+.bm{color:var(--muted);font-size:.9rem}
 .reader h2{font:600 clamp(1.3rem,5.5vw,1.6rem)/1.35 "Literata",Georgia,serif;margin:.5rem 0 1.25rem}
 .text{font:400 var(--fs)/1.85 "Literata",Georgia,serif;overflow-wrap:break-word}
 .text p{margin:0 0 1.1em}
 .end{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:2rem}
 .msg{color:var(--muted);padding:2rem 0}
-/* thanh điều hướng dưới (tầm với của ngón cái) */
 #bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);
-  display:none;grid-template-columns:1fr 1fr 1fr 1fr;gap:.4rem;padding:.4rem .6rem calc(.4rem + env(safe-area-inset-bottom));
-  transition:transform .2s}
+  display:none;grid-template-columns:1fr 1fr 1fr 1fr;gap:.4rem;padding:.4rem .6rem calc(.4rem + env(safe-area-inset-bottom));transition:transform .2s}
 #bar.on{display:grid}
 #bar.hide{transform:translateY(100%)}
 #bar button{border:0;background:none;min-height:48px;font-size:.95rem}
@@ -78,7 +79,7 @@ ul.chapters li a.read{color:var(--muted)}
 </nav>
 
 <script>
-let story = null, newestFirst = false, cur = -1, resume = false;
+let library = null, story = null, slug = null, cur = -1, resume = false, newestFirst = false;
 const app = document.getElementById('app'), root = document.documentElement;
 const bar = document.getElementById('bar'), panel = document.getElementById('panel');
 const store = {
@@ -86,7 +87,11 @@ const store = {
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
 };
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); kids.forEach(k => e.append(k)); return e; };
+const enc = encodeURIComponent;
 const go = h => { location.hash = h; };
+const storyLink = () => '#truyen/' + enc(slug);
+const chapLink = n => storyLink() + '/' + n;
+const setTitle = t => { document.title = t; };
 
 /* Giao diện + cỡ chữ */
 const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
@@ -103,69 +108,98 @@ aa.onclick = () => panel.classList.toggle('on');
 app.addEventListener('click', () => panel.classList.remove('on'));
 
 /* Dữ liệu */
-async function load() {
-  try {
-    const res = await fetch('truyen.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(res.status);
-    story = await res.json();
-    route();
-  } catch (e) {
-    app.replaceChildren(el('p', { className: 'msg', textContent: 'Không tải được truyen.json. Hãy chạy trang qua máy chủ web và kiểm tra lại file.' }));
-  }
+async function getJSON(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
 }
 const cache = new Map();
-async function getText(ch) {
-  const file = ch.file;
-  if (!cache.has(file)) {
+function getText(ch) {
+  const key = slug + '/' + ch.file;
+  if (!cache.has(key)) {
     // ?v= là mã nội dung file: sửa chương thì người đọc nhận bản mới ngay, không bị kẹt cache
-    const p = fetch('chuong/' + encodeURIComponent(file) + (ch.v ? '?v=' + ch.v : '')).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
-    p.catch(() => cache.delete(file));
-    cache.set(file, p);
+    const p = fetch('truyen/' + enc(slug) + '/' + enc(ch.file) + (ch.v ? '?v=' + ch.v : ''))
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    p.catch(() => cache.delete(key));
+    cache.set(key, p);
   }
-  return cache.get(file);
+  return cache.get(key);
+}
+async function openStory(s) {
+  if (slug === s && story) return;
+  story = await getJSON('truyen/' + enc(s) + '/danh-sach.json');
+  slug = s;
 }
 
-function route() {
+async function route() {
   panel.classList.remove('on');
-  const m = location.hash.match(/^#chuong-(\d+)$/);
-  m ? showChapter(parseInt(m[1]) - 1) : showHome();
+  const h = location.hash; let m;
+  try {
+    if (!library) library = await getJSON('thuvien.json');
+    if ((m = h.match(/^#truyen\/([^\/]+)\/(\d+)$/))) { await openStory(decodeURIComponent(m[1])); showChapter(parseInt(m[2]) - 1); }
+    else if ((m = h.match(/^#truyen\/([^\/]+)$/)))   { await openStory(decodeURIComponent(m[1])); showStory(); }
+    else showLibrary();
+  } catch (e) {
+    cur = -1; bar.classList.remove('on');
+    app.replaceChildren(
+      el('p', { className: 'msg', textContent: library ? 'Không tìm thấy truyện này.' : 'Không tải được thuvien.json. Hãy chạy trang qua máy chủ web và kiểm tra lại.' }),
+      el('button', { textContent: 'Về thư viện', onclick: () => { slug = null; go(''); route(); } })
+    );
+  }
 }
 
-/* Trang chủ */
-function showHome() {
-  cur = -1; bar.classList.remove('on');
-  document.title = story.title;
-  const read = JSON.parse(store.get('read') || '[]');
-  const last = parseInt(store.get('last'));
+/* Thư viện: danh sách các truyện */
+function showLibrary() {
+  cur = -1; bar.classList.remove('on'); setTitle('Thư viện truyện');
+  const ul = el('ul', { className: 'chapters' });
+  library.forEach(b => {
+    const last = parseInt(store.get('last:' + b.slug));
+    const meta = [b.author, b.count + ' chương', last ? 'đang đọc chương ' + last : ''].filter(Boolean).join(' · ');
+    ul.append(el('li', {}, el('a', { className: 'book', href: '#truyen/' + enc(b.slug) },
+      el('span', { className: 'bt', textContent: b.title }), el('span', { className: 'bm', textContent: meta }))));
+  });
+  app.replaceChildren(
+    el('h1', { textContent: 'Thư viện truyện' }),
+    library.length ? ul : el('p', { className: 'msg', textContent: 'Chưa có truyện nào. Thêm thư mục truyện vào truyen/ rồi đăng lại.' })
+  );
+  setProgress(0); window.scrollTo(0, 0);
+}
+
+/* Trang một truyện: giới thiệu + mục lục */
+function showStory() {
+  cur = -1; bar.classList.remove('on'); setTitle(story.title);
+  const read = JSON.parse(store.get('read:' + slug) || '[]');
+  const last = parseInt(store.get('last:' + slug));
   const n = story.chapters.length;
 
   const actions = el('div', { className: 'actions' });
   if (n) {
-    actions.append(el('button', { className: 'primary', textContent: 'Đọc từ đầu', onclick: () => go('#chuong-1') }));
-    if (last && last <= n) actions.append(el('button', { textContent: 'Đọc tiếp chương ' + last, onclick: () => { resume = true; go('#chuong-' + last); } }));
+    actions.append(el('button', { className: 'primary', textContent: 'Đọc từ đầu', onclick: () => go(chapLink(1)) }));
+    if (last && last <= n) actions.append(el('button', { textContent: 'Đọc tiếp chương ' + last, onclick: () => { resume = true; go(chapLink(last)); } }));
   }
   const num = el('input', { type: 'number', inputMode: 'numeric', min: 1, max: n, placeholder: 'Nhảy tới chương số…' });
-  const jump = () => { const v = parseInt(num.value); if (v >= 1 && v <= n) go('#chuong-' + v); };
+  const jump = () => { const v = parseInt(num.value); if (v >= 1 && v <= n) go(chapLink(v)); };
   num.onkeydown = e => { if (e.key === 'Enter') jump(); };
 
   const ul = el('ul', { className: 'chapters' });
   const order = story.chapters.map((c, i) => i);
   if (newestFirst) order.reverse();
   order.forEach(i => {
-    const a = el('a', { href: '#chuong-' + (i + 1), textContent: story.chapters[i].title });
+    const a = el('a', { href: chapLink(i + 1), textContent: story.chapters[i].title });
     if (read.includes(i + 1)) a.className = 'read';
     ul.append(el('li', {}, a));
   });
-  const sortBtn = el('button', { textContent: newestFirst ? 'Mới nhất trước' : 'Cũ nhất trước', onclick: () => { newestFirst = !newestFirst; showHome(); } });
+  const sortBtn = el('button', { textContent: newestFirst ? 'Mới nhất trước' : 'Cũ nhất trước', onclick: () => { newestFirst = !newestFirst; showStory(); } });
 
   app.replaceChildren(
+    el('a', { href: '#', textContent: '‹ Thư viện', className: 'author' }),
     el('h1', { textContent: story.title }),
     story.author ? el('p', { className: 'author', textContent: 'Tác giả: ' + story.author }) : '',
     story.description ? el('p', { className: 'desc', textContent: story.description }) : '',
     actions,
     n > 20 ? el('div', { className: 'tools' }, num, el('button', { textContent: 'Đi', onclick: jump })) : '',
     el('div', { className: 'list-head' }, el('h2', { textContent: n + ' chương' }), sortBtn),
-    n ? ul : el('p', { className: 'msg', textContent: 'Chưa có chương nào. Thêm file .txt vào thư mục chuong/ rồi cập nhật truyen.json.' })
+    n ? ul : el('p', { className: 'msg', textContent: 'Chưa có chương nào. Thêm file .txt vào thư mục của truyện.' })
   );
   setProgress(0); window.scrollTo(0, 0);
 }
@@ -173,10 +207,10 @@ function showHome() {
 /* Trang đọc */
 async function showChapter(i) {
   const ch = story.chapters[i];
-  if (!ch) { go(''); return; }
+  if (!ch) { go(storyLink()); return; }
   cur = i;
   const wantResume = resume; resume = false;
-  document.title = ch.title + ' – ' + story.title;
+  setTitle(ch.title + ' – ' + story.title);
   app.replaceChildren(el('p', { className: 'msg', textContent: 'Đang tải chương…' }));
   bar.classList.add('on'); bar.classList.remove('hide');
   prev.disabled = i === 0; next.disabled = i === story.chapters.length - 1;
@@ -188,33 +222,33 @@ async function showChapter(i) {
     lines.shift();                                   // dòng đầu là tên chương
     const body = el('div', { className: 'text' });
     lines.filter(l => l.trim()).forEach(l => body.append(el('p', { textContent: l.trim() })));
-    const last = i === story.chapters.length - 1;
+    const isLast = i === story.chapters.length - 1;
     app.replaceChildren(
-      el('a', { href: '#', textContent: '‹ ' + story.title, className: 'author' }),
+      el('a', { href: storyLink(), textContent: '‹ ' + story.title, className: 'author' }),
       el('div', { className: 'reader' }, el('h2', { textContent: ch.title }), body),
       el('div', { className: 'end' },
-        el('button', { textContent: 'Mục lục', onclick: () => go('') }),
-        last ? el('p', { className: 'msg', textContent: 'Hết chương mới nhất.' }) : el('button', { className: 'primary', textContent: 'Chương sau ›', onclick: () => go('#chuong-' + (i + 2)) }))
+        el('button', { textContent: 'Mục lục', onclick: () => go(storyLink()) }),
+        isLast ? el('p', { className: 'msg', textContent: 'Hết chương mới nhất.' }) : el('button', { className: 'primary', textContent: 'Chương sau ›', onclick: () => go(chapLink(i + 2)) }))
     );
-    const read = JSON.parse(store.get('read') || '[]');
-    if (!read.includes(i + 1)) { read.push(i + 1); store.set('read', JSON.stringify(read)); }
-    store.set('last', i + 1);
+    const read = JSON.parse(store.get('read:' + slug) || '[]');
+    if (!read.includes(i + 1)) { read.push(i + 1); store.set('read:' + slug, JSON.stringify(read)); }
+    store.set('last:' + slug, i + 1);
     if (wantResume) {                                // quay lại đúng vị trí đang đọc
-      const f = parseFloat(store.get('pos-' + (i + 1)));
+      const f = parseFloat(store.get('pos:' + slug + ':' + (i + 1)));
       if (f > 0) requestAnimationFrame(() => window.scrollTo(0, f * (document.documentElement.scrollHeight - innerHeight)));
     }
     const nx = story.chapters[i + 1]; if (nx) getText(nx).catch(() => {});   // tải trước chương sau
   } catch (e) {
     app.replaceChildren(
-      el('p', { className: 'msg', textContent: 'Không tải được file chuong/' + ch.file + '. Kiểm tra mạng rồi thử lại.' }),
-      el('button', { textContent: 'Thử lại', onclick: route }), ' ', el('button', { textContent: 'Về mục lục', onclick: () => go('') })
+      el('p', { className: 'msg', textContent: 'Không tải được chương này. Kiểm tra mạng rồi thử lại.' }),
+      el('button', { textContent: 'Thử lại', onclick: route }), ' ', el('button', { textContent: 'Về mục lục', onclick: () => go(storyLink()) })
     );
   }
 }
 
-prev.onclick = () => cur > 0 && go('#chuong-' + cur);
-next.onclick = () => cur < story.chapters.length - 1 && go('#chuong-' + (cur + 2));
-toc.onclick = () => go('');
+prev.onclick = () => cur > 0 && go(chapLink(cur));
+next.onclick = () => story && cur < story.chapters.length - 1 && go(chapLink(cur + 2));
+toc.onclick = () => go(storyLink());
 
 /* Thanh tiến độ, ẩn/hiện thanh dưới khi cuộn, lưu vị trí */
 const progress = document.getElementById('progress');
@@ -230,10 +264,10 @@ addEventListener('scroll', () => {
     setProgress(f);
     if (Math.abs(y - lastY) > 8) { bar.classList.toggle('hide', y > lastY && y > 120); panel.classList.remove('on'); }
     lastY = y;
-    clearTimeout(saveT); saveT = setTimeout(() => store.set('pos-' + (cur + 1), f.toFixed(4)), 400);
+    const k = 'pos:' + slug + ':' + (cur + 1);
+    clearTimeout(saveT); saveT = setTimeout(() => store.set(k, f.toFixed(4)), 400);
   });
 }, { passive: true });
-/* chạm gần đầu/cuối trang cũng hiện lại thanh */
 app.addEventListener('click', () => bar.classList.remove('hide'));
 
 /* Vuốt trái/phải để đổi chương */
@@ -253,8 +287,8 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') prev.onclick();
   if (e.key === 'ArrowRight') next.onclick();
 });
-addEventListener('hashchange', () => story && route());
-load();
+addEventListener('hashchange', route);
+route();
 </script>
 </body>
 </html>
