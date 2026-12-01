@@ -27,7 +27,7 @@ jobs:
       - name: Gom file cần đăng
         run: |
           mkdir _site
-          cp -r index.html truyen.json chuong _site/
+          cp -r index.html thuvien.json truyen _site/
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
